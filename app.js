@@ -249,7 +249,7 @@ const initSwipes = () => $$('.swipe').forEach(initSwipe);
 
 /* ---------- routing ---------- */
 const app = $('#app');
-let curW = null, filter = null;
+let curW = null, filter = null, expanded = null;
 function route() {
   const m = location.hash.match(/^#\/w\/(.+)$/);
   const prev = curW;
@@ -267,8 +267,22 @@ const go = h => { location.hash = h; };
 
 /* ---------- home ---------- */
 function sortW(a, b) { return b.date.localeCompare(a.date) || b.createdAt - a.createdAt; }
+function wDetailHTML(w) {
+  const pr = computePR(w), [a, b] = units();
+  const exs = w.exercises.map(ex => ({ ex, sets: ex.sets.filter(x => x.kg != null || x.reps != null || x.note) }))
+    .filter(x => x.ex.name.trim() || x.sets.length);
+  if (!exs.length) return '<div class="wc-detail muted">Nothing logged yet.</div>';
+  return `<div class="wc-detail">${exs.map(({ ex, sets }) => `
+    <div class="wd-ex">${esc(ex.name.trim() || 'Unnamed exercise')}</div>
+    ${sets.map((x, i) => `<div class="wd-set">
+      <span class="wd-n">${i + 1}</span>
+      <span class="wd-w">${x[a] != null ? `${fmt(x[a])} ${a} / ${fmt(x[b])} ${b}` : '–'} × ${x.reps ?? '–'}</span>
+      <span class="wd-d ${x.diff === 4 ? 'danger' : ''}">${x.diff != null ? DIFFS[x.diff] : '–'}</span>
+      <span class="wd-pr">${pr.has(x.id) ? '<span class="pr-b">PR</span>' : ''}</span>
+    </div>${x.note && x.note.trim() ? `<div class="wd-note">“${esc(x.note.trim())}”</div>` : ''}`).join('')}`).join('')}</div>`;
+}
 function wCardHTML(w) {
-  const s = wStats(w);
+  const s = wStats(w), open = expanded === w.id;
   const names = w.exercises.map(e => e.name.trim()).filter(Boolean);
   return `<div class="swipe" data-w="${w.id}">
     <div class="swipe-actions">
@@ -276,11 +290,12 @@ function wCardHTML(w) {
       <button class="sa" data-act="dup">${icon('copy')}Copy</button>
       <button class="sa danger" data-act="del">${icon('trash')}Delete</button>
     </div>
-    <div class="swipe-card raised wcard" data-act="open">
+    <div class="swipe-card raised wcard ${open ? 'expanded' : ''}" data-act="toggle">
       <div class="wc-top"><span class="wc-date">${esc(fmtDate(w.date))}</span>
-        ${w.pinned ? `<span class="wc-pin">${icon('pin')}</span>` : ''}<span class="wc-chev">${icon('chev')}</span></div>
+        ${w.pinned ? `<span class="wc-pin">${icon('pin')}</span>` : ''}
+        ${open ? `<button class="btn small wc-edit" data-act="open">Edit</button>` : `<span class="wc-chev">${icon('down')}</span>`}</div>
       ${w.groups.length ? `<div class="chips">${w.groups.map(g => `<span class="chip mini">${esc(g)}</span>`).join('')}</div>` : ''}
-      ${names.length ? `<div class="wc-ex">${esc(names.join(', '))}</div>` : ''}
+      ${open ? wDetailHTML(w) : names.length ? `<div class="wc-ex">${esc(names.join(', '))}</div>` : ''}
       <div class="wc-stats">${s.ex} exercise${s.ex === 1 ? '' : 's'} · ${s.n} set${s.n === 1 ? '' : 's'} · ${volText(s)}</div>
     </div></div>`;
 }
@@ -601,6 +616,7 @@ document.addEventListener('click', async e => {
     case 'home': hideAC(); return go('#/');
     case 'new': return newWorkout();
     case 'open': return go('#/w/' + cw.id);
+    case 'toggle': expanded = expanded === cw.id ? null : cw.id; return renderHome();
     case 'pin': cw.pinned = !cw.pinned; save(); return renderHome();
     case 'dup': return duplicate(cw);
     case 'del': closeSwipe(card); removeWorkout(cw); return renderHome();
