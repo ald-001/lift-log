@@ -124,6 +124,23 @@ h1 { font-size: 34px; font-weight: 800; letter-spacing: -.5px; margin: 0; }
 .pr-b { font-size: 9px; font-weight: 800; padding: 1px 4px; border-radius: 5px; background: var(--accent); color: var(--on-accent); }
 .wd-note { margin: 0 0 4px 24px; font-size: 13px; color: var(--muted); font-style: italic; }
 
+.week { padding: 18px 20px; }
+.wk-head { display: flex; justify-content: space-between; align-items: baseline; }
+.wk-title { font-weight: 700; font-size: 17px; }
+.wk-days { display: flex; justify-content: space-between; margin: 16px 0; }
+.wk-day { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--muted); width: 32px; }
+.wk-day.today { color: var(--accent); }
+.wk-dot { width: 22px; height: 22px; border-radius: 50%; box-shadow: var(--press-sm); }
+.wk-dot.on { background: var(--accent); box-shadow: var(--raise-sm); }
+.wk-day.today .wk-dot:not(.on) { box-shadow: var(--press-sm), 0 0 0 2px var(--accent); }
+.wk-line { font-size: 15px; }
+.wk-vol { display: flex; align-items: baseline; gap: 10px; margin-top: 4px; }
+.wk-cmp { margin-top: 2px; }
+.wk-delta { font-size: 13px; font-weight: 700; }
+.wk-delta.up { color: #2E9E5B; }
+.wk-delta.down { color: var(--danger); }
+.wk-groups { gap: 6px; margin-top: 14px; }
+
 /* Workout screen */
 .vol-card { display: flex; justify-content: space-between; align-items: center; }
 .field { display: block; width: 100%; height: 50px; padding: 0 16px; font-size: 16px; }

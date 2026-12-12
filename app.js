@@ -299,25 +299,50 @@ function wCardHTML(w) {
       <div class="wc-stats">${s.ex} exercise${s.ex === 1 ? '' : 's'} · ${s.n} set${s.n === 1 ? '' : 's'} · ${volText(s)}</div>
     </div></div>`;
 }
+// Weekly panel: days trained, totals, change vs the same point last week, sets per muscle group.
+function weekPanelHTML(ws) {
+  const now = new Date(), mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+  const day = i => { const d = new Date(mon); d.setDate(mon.getDate() + i); return isoDate(d); };
+  const days = [0, 1, 2, 3, 4, 5, 6].map(day), td = today(), dayIdx = days.indexOf(td);
+  const range = (from, to) => ws.filter(w => w.date >= from && w.date <= to);
+  const sum = list => list.reduce((t, w) => { const s = wStats(w); t.kg += s.kg; t.lb += s.lb; t.n += s.n; return t; }, { kg: 0, lb: 0, n: 0 });
+  const wk = range(days[0], days[6]), cur = sum(wk);
+  const lastMon = new Date(mon); lastMon.setDate(mon.getDate() - 7);
+  const lastTo = new Date(lastMon); lastTo.setDate(lastMon.getDate() + dayIdx);
+  const prev = sum(range(isoDate(lastMon), isoDate(lastTo)));
+  const [a, b] = units();
+  let delta = '';
+  if (prev.kg > 0) {
+    const pct = Math.round((cur.kg - prev.kg) / prev.kg * 100);
+    delta = `<span class="wk-delta ${pct >= 0 ? 'up' : 'down'}">${pct >= 0 ? '▲' : '▼'} ${Math.abs(pct)}%</span><span class="sub"> vs this time last week</span>`;
+  }
+  const grp = {};
+  for (const w of wk) for (const ex of w.exercises) {
+    const n = ex.sets.filter(x => x.reps > 0).length;
+    if (n) for (const g of exG(ex.name)) grp[g] = (grp[g] || 0) + n;
+  }
+  const gl = Object.entries(grp).sort((x, y) => y[1] - x[1]);
+  const trained = new Set(wk.map(w => w.date));
+  return `<div class="card raised week">
+    <div class="wk-head"><span class="wk-title">This week</span><span class="sub">${esc(fmtDate(days[0]))} – ${esc(fmtDate(days[6]))}</span></div>
+    <div class="wk-days">${days.map((d, i) => `<div class="wk-day ${d === td ? 'today' : ''}"><span class="wk-dot ${trained.has(d) ? 'on' : ''}"></span><span>${'MTWTFSS'[i]}</span></div>`).join('')}</div>
+    <div class="wk-line"><b>${wk.length}</b> workout${wk.length === 1 ? '' : 's'} · <b>${cur.n}</b> sets</div>
+    <div class="wk-vol"><span class="big">${fmtInt(cur[a])}<small>${a}</small></span><span class="sub">${fmtInt(cur[b])} ${b}</span></div>
+    ${delta ? `<div class="wk-cmp">${delta}</div>` : ''}
+    ${gl.length ? `<div class="chips wk-groups">${gl.map(([g, n]) => `<span class="chip mini">${esc(g)} ${n}</span>`).join('')}</div>` : ''}
+  </div>`;
+}
 function renderHome(top) {
   const ws = [...db.workouts].sort(sortW);
   const shown = filter ? ws.filter(w => w.groups.includes(filter)) : ws;
   const pinned = shown.filter(w => w.pinned), rest = shown.filter(w => !w.pinned);
-  const now = new Date(), mon = new Date(now);
-  mon.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-  const wk = ws.filter(w => w.date >= isoDate(mon) && w.date <= today());
-  const wv = wk.reduce((t, w) => { const s = wStats(w); t.kg += s.kg; t.lb += s.lb; return t; }, { kg: 0, lb: 0 });
-  const [a, b] = units();
   const since = db.settings.lastBackup ? Math.floor((Date.now() - db.settings.lastBackup) / 864e5) : null;
   const needBackup = ws.length >= 3 && (since === null || since >= 14);
   const fg = [...new Set(ws.flatMap(w => w.groups))];
   const y = scrollY;
   app.innerHTML = `
     <header class="top"><h1>Workouts</h1><button class="icon-btn" data-act="settings" aria-label="Settings">${icon('gear')}</button></header>
-    <div class="card raised summary">
-      <div><div class="big">${wk.length}<small>this week</small></div><div class="sub">${ws.length} workouts total</div></div>
-      <div class="stat-r"><div class="big">${fmtInt(wv[a])}<small>${a}</small></div><div class="sub">${fmtInt(wv[b])} ${b} moved</div></div>
-    </div>
+    ${weekPanelHTML(ws)}
     ${needBackup ? `<div class="card raised banner"><span>${since === null ? 'No backup yet.' : `Last backup ${since} days ago.`}</span><button class="btn" data-act="export">Back up</button></div>` : ''}
     ${fg.length > 1 ? `<div class="chips scroll"><button class="chip ${!filter ? 'on' : ''}" data-act="filter" data-g="">All</button>
       ${fg.map(g => `<button class="chip ${filter === g ? 'on' : ''}" data-act="filter" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''}
